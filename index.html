@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Contro.Lar — Finanças da Casa</title>
+  <meta name="theme-color" content="#2a9d8f" id="metaThemeColor" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Contro.Lar" />
+  <link id="appleTouchIcon" rel="apple-touch-icon" href="" />
+  <link id="pwaManifestLink" rel="manifest" href="" />
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
@@ -1090,6 +1097,8 @@
         root.style.setProperty('--text-main', dark ? '#f8fafc' : '#0f172a');
       }
 
+      const metaTheme = document.getElementById('metaThemeColor');
+      if (metaTheme) metaTheme.setAttribute('content', dark ? theme.darkApp : theme.accent);
       const greet = document.getElementById('userGreeting');
       if (greet) greet.textContent = prefs.userName ? `Olá, ${prefs.userName}` : '';
     }
@@ -2303,6 +2312,10 @@
               <div class="w-10 h-10 rounded-xl k-muted border flex items-center justify-center shrink-0"><i data-lucide="file-up" class="w-5 h-5" style="color:var(--accent)"></i></div>
               <div><p class="text-sm font-bold">Importar Extrato (CSV)</p><p class="text-xs k-text-muted">Importar lançamentos em lote</p></div>
             </button>
+            <button onclick="triggerInstallApp()" class="k-card p-4 text-left flex items-center gap-3 hover:opacity-85 transition sm:col-span-2">
+              <div class="w-10 h-10 rounded-xl k-btn-accent flex items-center justify-center shrink-0"><i data-lucide="smartphone" class="w-5 h-5"></i></div>
+              <div><p class="text-sm font-bold">Instalar Contro.Lar no celular</p><p class="text-xs k-text-muted">Adicione à tela inicial como aplicativo</p></div>
+            </button>
           </div>
         </div>
       `;
@@ -2514,6 +2527,7 @@
                 <button onclick="startFromScratch()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold">Começar do zero</button>
               </div>
               <button onclick="openFirebasePullModal()" class="w-full py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold">📥 Puxar dados antigos do Firebase</button>
+              <button onclick="triggerInstallApp()" class="w-full py-2 rounded-xl k-btn-accent text-xs font-bold">📲 Instalar Contro.Lar no celular</button>
               <button onclick="closeModal(); simulateBankNotification();" class="w-full py-2 rounded-xl k-card text-xs font-semibold">🔔 Testar captura de notificação bancária</button>
             </div>
           </div>
@@ -3161,7 +3175,82 @@
     function resetDemoData() { state = getDefaultState(); saveState(); showToast('Dados restaurados!'); render(); }
 
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-    window.addEventListener('DOMContentLoaded', () => { render(); initFirebaseSync(); });
+    // =========================================================================
+    // PWA INSTALLABLE APP SUPPORT (Ícone, Manifest e Instalação no Celular)
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+    });
+
+    function setupPWAAssets() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#2a9d8f';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 512, 512, 112);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 210px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CL', 256, 268);
+        const iconUrl = c.toDataURL('image/png');
+
+        const appleIcon = document.getElementById('appleTouchIcon');
+        if (appleIcon) appleIcon.href = iconUrl;
+
+        const manifest = {
+          name: 'Contro.Lar — Finanças da Casa',
+          short_name: 'Contro.Lar',
+          description: 'Controle financeiro pessoal e do casal em tempo real',
+          start_url: './',
+          display: 'standalone',
+          background_color: '#f2fbf7',
+          theme_color: '#2a9d8f',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/png' },
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+        const manLink = document.getElementById('pwaManifestLink');
+        if (manLink) manLink.href = URL.createObjectURL(blob);
+      } catch (e) {}
+    }
+
+    async function triggerInstallApp() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') showToast('Contro.Lar instalado!');
+        deferredInstallPrompt = null;
+        return;
+      }
+      openModal(`
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-lg font-bold">Instalar Contro.Lar no celular</h2>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="space-y-3 text-xs leading-relaxed">
+          <div class="p-3 rounded-xl k-muted border space-y-1">
+            <p class="font-bold text-sm">📱 Android (Chrome)</p>
+            <p class="k-text-muted">1. Abra o site no Chrome (<code>paulooupadu01.github.io</code>)<br>2. Toque nos <strong>3 pontinhos (⋮)</strong> no canto superior direito<br>3. Escolha <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong></p>
+          </div>
+          <div class="p-3 rounded-xl k-muted border space-y-1">
+            <p class="font-bold text-sm">🍎 iPhone (Safari)</p>
+            <p class="k-text-muted">1. Abra o site no Safari<br>2. Toque no ícone de <strong>Compartilhar</strong> (quadrado com seta pra cima)<br>3. Role e toque em <strong>Adicionar à Tela de Início</strong></p>
+          </div>
+          <button onclick="closeModal()" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Entendi</button>
+        </div>
+      `);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => { setupPWAAssets(); render(); initFirebaseSync(); });
   </script>
 </body>
 </html>
