@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>tailwind.config = { darkMode: "class" };</script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
@@ -207,7 +208,7 @@
 
       <!-- Status Nuvem + Engrenagem + Sair -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <span id="cloudStatusBadge" onclick="state.uiPrefs.gearTab='account'; openGearSettingsModal();" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl k-muted border text-[11px] font-semibold">
+        <span id="cloudStatusBadge" onclick="setGearTab('account')" class="cursor-pointer hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl k-muted border text-[11px] font-semibold">
           <span class="w-2 h-2 rounded-full bg-amber-400"></span> Conectando...
         </span>
         <button onclick="openGearSettingsModal()" class="p-2 sm:p-2.5 rounded-xl k-muted border hover:opacity-80 transition flex items-center gap-1.5" title="Configurações, Tema e Conta">
@@ -835,7 +836,7 @@
               isApplyingRemote = true;
               const def = getDefaultState();
               const localPrefs = state.uiPrefs;
-              state = { ...def, ...parsed, uiPrefs: { ...def.uiPrefs, ...(parsed.uiPrefs || {}), userName: localPrefs.userName } };
+              state = { ...def, ...parsed, uiPrefs: { ...def.uiPrefs, ...(parsed.uiPrefs || {}), ...localPrefs } };
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
               render();
               isApplyingRemote = false;
@@ -1091,6 +1092,47 @@
 
       const greet = document.getElementById('userGreeting');
       if (greet) greet.textContent = prefs.userName ? `Olá, ${prefs.userName}` : '';
+    }
+
+    function setThemeAccent(key) {
+      state.uiPrefs.accentKey = key;
+      saveState();
+      render();
+      openGearSettingsModal();
+    }
+
+    function toggleDarkMode() {
+      state.uiPrefs.darkMode = !state.uiPrefs.darkMode;
+      saveState();
+      render();
+      openGearSettingsModal();
+    }
+
+    function togglePrivacyMode() {
+      state.privacyMode = !state.privacyMode;
+      saveState();
+      render();
+      openGearSettingsModal();
+    }
+
+    function setCardRadius(r) {
+      state.uiPrefs.cardRadius = r;
+      saveState();
+      render();
+      openGearSettingsModal();
+    }
+
+    function setCustomColor(field, val) {
+      state.uiPrefs[field] = val;
+      state.uiPrefs.accentKey = 'custom';
+      saveState();
+      render();
+      openGearSettingsModal();
+    }
+
+    function setGearTab(tab) {
+      state.uiPrefs.gearTab = tab;
+      openGearSettingsModal();
     }
 
     // =========================================================================
@@ -1545,7 +1587,7 @@
       return htmlParts.join('') || `
         <div class="k-card p-8 text-center space-y-3">
           <p class="text-sm font-semibold">Nenhum bloco selecionado na tela inicial.</p>
-          <button onclick="state.uiPrefs.gearTab='home'; openGearSettingsModal();" class="px-4 py-2 rounded-xl k-btn-accent text-xs font-bold">Escolher o que mostrar</button>
+          <button onclick="setGearTab('home')" class="px-4 py-2 rounded-xl k-btn-accent text-xs font-bold">Escolher o que mostrar</button>
         </div>
       `;
     }
@@ -1643,7 +1685,7 @@
 
         ${renderCoupleSummaryBar(txs)}
 
-        ${contentHtml}
+        <div id="txListContainer">${contentHtml}</div>
       `;
     }
 
@@ -1651,10 +1693,16 @@
       state.txSearch = val;
       clearTimeout(searchTimer);
       searchTimer = setTimeout(() => {
-        render();
-        const inp = document.getElementById('txSearchInput');
-        if (inp) { inp.focus(); inp.setSelectionRange(val.length, val.length); }
-      }, 180);
+        const box = document.getElementById('txListContainer');
+        if (!box) { render(); return; }
+        const tmp = document.createElement('div');
+        tmp.innerHTML = renderTransactions();
+        const fresh = tmp.querySelector('#txListContainer');
+        if (fresh) {
+          box.innerHTML = fresh.innerHTML;
+          lucide.createIcons();
+        }
+      }, 120);
     }
 
     function renderTxRow(t, showActions = false) {
@@ -1923,14 +1971,31 @@
       `;
     }
 
-    function renderCanIBuy() {
+    function buildCanIBuyResultHtml() {
       const sum = getMonthSummary(state.currentMonth);
       const freeMonthly = sum.incomeTotal - sum.expenseTotal;
       const p = state.simPurchase || { price: 1200, parts: 6 };
       const parcel = p.parts > 0 ? p.price / p.parts : p.price;
       const newSobra = freeMonthly - parcel;
       const fits = newSobra >= 0;
+      return `
+        <div class="p-4 rounded-xl border ${fits ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'} space-y-1.5">
+          <p class="text-sm font-bold ${fits ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
+            ${fits ? '✅ Cabe no seu bolso!' : '⚠️ Vai apertar o seu orçamento!'}
+          </p>
+          <p class="text-xs">Parcela mensal: <strong>${p.parts}x de ${fmtMoney(parcel)}</strong></p>
+          <p class="text-xs k-text-muted">Sua sobra atual do mês é <strong>${fmtMoney(freeMonthly)}</strong>. Com essa parcela, sua sobra ficaria em <strong>${fmtMoney(newSobra)}</strong>.</p>
+        </div>
+      `;
+    }
 
+    function updateCanIBuyResult() {
+      const el = document.getElementById('canIBuyResult');
+      if (el) el.innerHTML = buildCanIBuyResultHtml();
+    }
+
+    function renderCanIBuy() {
+      const p = state.simPurchase || { price: 1200, parts: 6 };
       return `
         <div class="k-card p-5 space-y-4">
           <div>
@@ -1940,22 +2005,16 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="text-xs font-semibold k-text-muted">Valor da compra (R$)</label>
-              <input type="number" min="1" step="10" value="${p.price}" oninput="state.simPurchase.price=Number(this.value)||0; render();" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm font-bold" />
+              <input type="number" inputmode="decimal" min="0" step="10" value="${p.price}" oninput="state.simPurchase.price=Number(this.value)||0; updateCanIBuyResult();" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm font-bold" />
             </div>
             <div>
               <label class="text-xs font-semibold k-text-muted">Em quantas parcelas?</label>
-              <select onchange="state.simPurchase.parts=Number(this.value); render();" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm font-semibold">
+              <select onchange="state.simPurchase.parts=Number(this.value); updateCanIBuyResult();" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm font-semibold">
                 ${[1,2,3,4,5,6,10,12,18,24].map(n => `<option value="${n}" ${p.parts === n ? 'selected' : ''}>${n}x</option>`).join('')}
               </select>
             </div>
           </div>
-          <div class="p-4 rounded-xl border ${fits ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-rose-500/10 border-rose-500/30'} space-y-1.5">
-            <p class="text-sm font-bold ${fits ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">
-              ${fits ? '✅ Cabe no seu bolso!' : '⚠️ Vai apertar o seu orçamento!'}
-            </p>
-            <p class="text-xs">Parcela mensal: <strong>${p.parts}x de ${fmtMoney(parcel)}</strong></p>
-            <p class="text-xs k-text-muted">Sua sobra atual do mês é <strong>${fmtMoney(freeMonthly)}</strong>. Com essa parcela, sua sobra ficaria em <strong>${fmtMoney(newSobra)}</strong>.</p>
-          </div>
+          <div id="canIBuyResult">${buildCanIBuyResultHtml()}</div>
         </div>
       `;
     }
@@ -2251,19 +2310,38 @@
 
     function renderMore() {
       return `
-        <div><h1 class="text-xl font-bold">Contas e Categorias</h1><p class="text-xs k-text-muted">Gerencie suas contas bancárias, carteiras e categorias personalizadas</p></div>
+        <div><h1 class="text-xl font-bold">Contas e Categorias</h1><p class="text-xs k-text-muted">Toque para editar ou excluir contas e categorias</p></div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="k-card p-5 space-y-3">
             <div class="flex items-center justify-between"><h2 class="text-base font-bold">Contas bancárias e carteiras</h2><button onclick="openNewAccountModal()" class="px-3 py-1.5 rounded-xl k-btn-accent text-xs font-semibold">+ Conta</button></div>
             <div class="space-y-2">
-              ${state.accounts.map(a => `<div class="flex items-center justify-between p-2.5 rounded-xl k-muted border"><div><p class="text-sm font-semibold">${a.bank} · ${a.name}</p><p class="text-[11px] k-text-muted capitalize">${a.type}</p></div><span class="text-sm font-bold">${fmtMoney(a.balance)}</span></div>`).join('')}
+              ${state.accounts.map(a => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl k-muted border">
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">${a.bank} · ${a.name}</p>
+                    <p class="text-[11px] k-text-muted capitalize">${a.type}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="text-sm font-bold mr-1">${fmtMoney(a.balance)}</span>
+                    <button onclick="openNewAccountModal('${a.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:opacity-80" title="Editar conta"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="deleteAccount('${a.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:text-rose-500" title="Excluir conta"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                </div>
+              `).join('')}
             </div>
           </div>
 
           <div class="k-card p-5 space-y-3">
             <div class="flex items-center justify-between"><h2 class="text-base font-bold">Categorias</h2><button onclick="openNewCategoryModal()" class="px-3 py-1.5 rounded-xl k-btn-accent text-xs font-semibold">+ Categoria</button></div>
             <div class="flex flex-wrap gap-2">
-              ${state.categories.map(c => `<span class="px-2.5 py-1.5 rounded-xl k-muted border text-xs font-medium flex items-center gap-1.5">${c.icon} ${c.name}</span>`).join('')}
+              ${state.categories.map(c => `
+                <div class="px-2.5 py-1.5 rounded-xl k-muted border text-xs font-medium flex items-center gap-1.5">
+                  <button onclick="openNewCategoryModal('${c.id}')" class="flex items-center gap-1.5 hover:opacity-75" title="Editar categoria">
+                    <span>${c.icon}</span><span>${c.name}</span>
+                  </button>
+                  <button onclick="deleteCategory('${c.id}')" class="ml-1 k-text-muted hover:text-rose-500 font-bold" title="Excluir categoria">×</button>
+                </div>
+              `).join('')}
             </div>
           </div>
 
@@ -2303,10 +2381,10 @@
         tabBody = `
           <div class="space-y-4">
             <div class="grid grid-cols-2 gap-2.5">
-              <button onclick="state.privacyMode=!state.privacyMode; saveState(); render(); openGearSettingsModal();" class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 ${state.privacyMode ? 'k-btn-accent border-transparent' : 'k-muted'}">
+              <button onclick="togglePrivacyMode()" class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 ${state.privacyMode ? 'k-btn-accent border-transparent' : 'k-muted'}">
                 <i data-lucide="${state.privacyMode ? 'eye-off' : 'eye'}" class="w-4 h-4"></i> ${state.privacyMode ? 'Valores ocultos' : 'Ocultar valores'}
               </button>
-              <button onclick="state.uiPrefs.darkMode=!state.uiPrefs.darkMode; saveState(); render(); openGearSettingsModal();" class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 ${p.darkMode ? 'k-btn-accent border-transparent' : 'k-muted'}">
+              <button onclick="toggleDarkMode()" class="p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 ${p.darkMode ? 'k-btn-accent border-transparent' : 'k-muted'}">
                 <i data-lucide="${p.darkMode ? 'sun' : 'moon'}" class="w-4 h-4"></i> ${p.darkMode ? 'Modo Claro' : 'Modo Escuro'}
               </button>
             </div>
@@ -2320,7 +2398,7 @@
               <label class="text-xs font-semibold k-text-muted block mb-2">Temas de cores (inclui Rosa e cor livre)</label>
               <div class="grid grid-cols-4 gap-2">
                 ${Object.entries(ACCENT_THEMES).map(([k, t]) => `
-                  <button onclick="state.uiPrefs.accentKey='${k}'; saveState(); render(); openGearSettingsModal();" class="p-2 rounded-xl border flex flex-col items-center gap-1 text-[11px] font-semibold ${p.accentKey === k ? 'ring-2 ring-offset-1 ring-slate-400' : 'k-border'}">
+                  <button onclick="setThemeAccent('${k}')" class="p-2 rounded-xl border flex flex-col items-center gap-1 text-[11px] font-semibold ${p.accentKey === k ? 'ring-2 ring-offset-1 ring-slate-400' : 'k-border'}">
                     <span class="w-6 h-6 rounded-full shadow-xs" style="background:${t.accent}"></span><span>${t.name}</span>
                   </button>
                 `).join('')}
@@ -2330,19 +2408,19 @@
                 <div class="grid grid-cols-2 gap-2 text-[11px]">
                   <label class="flex items-center justify-between p-2 rounded-lg k-card">
                     <span>Botões e destaque</span>
-                    <input type="color" value="${p.customColor || '#ec4899'}" onchange="state.uiPrefs.customColor=this.value; state.uiPrefs.accentKey='custom'; saveState(); render(); openGearSettingsModal();" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
+                    <input type="color" value="${p.customColor || '#ec4899'}" onchange="setCustomColor('customColor', this.value)" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
                   </label>
                   <label class="flex items-center justify-between p-2 rounded-lg k-card">
                     <span>Fundo do app</span>
-                    <input type="color" value="${p.customBgApp || '#fdf2f8'}" onchange="state.uiPrefs.customBgApp=this.value; state.uiPrefs.accentKey='custom'; saveState(); render(); openGearSettingsModal();" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
+                    <input type="color" value="${p.customBgApp || '#fdf2f8'}" onchange="setCustomColor('customBgApp', this.value)" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
                   </label>
                   <label class="flex items-center justify-between p-2 rounded-lg k-card">
                     <span>Cartões e menus</span>
-                    <input type="color" value="${p.customBgCard || '#fff9fc'}" onchange="state.uiPrefs.customBgCard=this.value; state.uiPrefs.accentKey='custom'; saveState(); render(); openGearSettingsModal();" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
+                    <input type="color" value="${p.customBgCard || '#fff9fc'}" onchange="setCustomColor('customBgCard', this.value)" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
                   </label>
                   <label class="flex items-center justify-between p-2 rounded-lg k-card">
                     <span>Textos</span>
-                    <input type="color" value="${p.customTextMain || '#0f172a'}" onchange="state.uiPrefs.customTextMain=this.value; state.uiPrefs.accentKey='custom'; saveState(); render(); openGearSettingsModal();" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
+                    <input type="color" value="${p.customTextMain || '#0f172a'}" onchange="setCustomColor('customTextMain', this.value)" class="w-7 h-6 rounded cursor-pointer border-0 bg-transparent" />
                   </label>
                 </div>
               </div>
@@ -2352,7 +2430,7 @@
               <label class="text-xs font-semibold k-text-muted block mb-1.5">Estilo dos cartões e densidade</label>
               <div class="grid grid-cols-3 gap-2 mb-2">
                 ${[['1.25rem', 'Arredondado'], ['0.75rem', 'Suave'], ['0.375rem', 'Reto']].map(([r, lbl]) => `
-                  <button onclick="state.uiPrefs.cardRadius='${r}'; saveState(); render(); openGearSettingsModal();" class="py-1.5 rounded-xl border text-xs font-semibold ${p.cardRadius === r ? 'k-btn-accent border-transparent' : 'k-muted'}">${lbl}</button>
+                  <button onclick="setCardRadius('${r}')" class="py-1.5 rounded-xl border text-xs font-semibold ${p.cardRadius === r ? 'k-btn-accent border-transparent' : 'k-muted'}">${lbl}</button>
                 `).join('')}
               </div>
               <label class="flex items-center justify-between text-xs p-2.5 rounded-xl k-muted border cursor-pointer">
@@ -2444,175 +2522,20 @@
 
       openModal(`
         <div class="flex items-center justify-between mb-3">
-          <h2 class="text-lg font-bold">Puxar dados do Firebase</h2>
+          <h2 class="text-lg font-bold flex items-center gap-2"><i data-lucide="settings" class="w-5 h-5" style="color:var(--accent)"></i> Ajustes e Personalização</h2>
           <button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <p class="text-xs k-text-muted mb-3">Busca coleções já existentes no seu projeto <strong>controlar-a1167</strong> e importa para o Contro.Lar:</p>
 
-        <div class="space-y-3">
-          <button onclick="scanFirebaseCollections()" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">🔍 Buscar coleções comuns automaticamente</button>
-
-          <div class="p-3 rounded-xl k-muted border space-y-2">
-            <label class="text-xs font-semibold">Ou digite o nome exato da coleção no Firestore:</label>
-            <div class="flex gap-2">
-              <input id="customFbColInput" type="text" placeholder="Ex: transacoes, financas, lancamentos" class="flex-1 px-3 py-1.5 rounded-xl k-card text-xs" />
-              <button onclick="pullCustomFirebaseCollection()" class="px-3 py-1.5 rounded-xl k-btn-accent text-xs font-semibold">Buscar</button>
-            </div>
-          </div>
-
-          <div id="fbPullResults" class="space-y-2 max-h-60 overflow-y-auto text-xs">
-            <p class="k-text-muted text-center py-2">Clique em buscar para verificar seus dados na nuvem.</p>
-          </div>
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl k-muted border mb-4">
+          <button onclick="setGearTab('appearance')" class="py-1.5 rounded-lg text-xs font-semibold ${gtab === 'appearance' ? 'k-btn-accent' : 'k-text-muted'}">Cores & Tema</button>
+          <button onclick="setGearTab('home')" class="py-1.5 rounded-lg text-xs font-semibold ${gtab === 'home' ? 'k-btn-accent' : 'k-text-muted'}">Tela Inicial</button>
+          <button onclick="setGearTab('account')" class="py-1.5 rounded-lg text-xs font-semibold ${gtab === 'account' ? 'k-btn-accent' : 'k-text-muted'}">Conta & Backup</button>
         </div>
+
+        ${tabBody}
+
+        <button onclick="closeModal()" class="mt-4 w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Concluir</button>
       `);
-    }
-
-    async function scanFirebaseCollections() {
-      const box = document.getElementById('fbPullResults');
-      if (!fbDb) {
-        if (box) box.innerHTML = '<p class="text-rose-500 font-semibold">Firebase não conectado neste navegador.</p>';
-        return;
-      }
-      if (box) box.innerHTML = '<p class="k-text-muted text-center py-2">Procurando coleções no Firestore...</p>';
-      const candidates = [
-        'transacoes', 'transactions', 'lancamentos', 'financas', 'financeiro',
-        'contas', 'accounts', 'cartoes', 'cards', 'financiamentos', 'loans',
-        'metas', 'goals', 'orcamentos', 'budgets', 'dados', 'state', 'app', 'casa'
-      ];
-      pulledPreview = { foundCollections: [], docsByCol: {} };
-
-      await Promise.all(candidates.map(async (col) => {
-        try {
-          const snap = await fbDb.collection(col).limit(200).get();
-          if (!snap.empty) {
-            const docs = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
-            pulledPreview.foundCollections.push(col);
-            pulledPreview.docsByCol[col] = docs;
-          }
-        } catch (e) {}
-      }));
-      renderPullResults();
-    }
-
-    async function pullCustomFirebaseCollection() {
-      const col = (document.getElementById('customFbColInput')?.value || '').trim();
-      const box = document.getElementById('fbPullResults');
-      if (!col || !fbDb) return;
-      if (box) box.innerHTML = `<p class="k-text-muted text-center py-2">Buscando "${col}"...</p>`;
-      try {
-        const snap = await fbDb.collection(col).limit(300).get();
-        if (!snap.empty) {
-          if (!pulledPreview.foundCollections.includes(col)) pulledPreview.foundCollections.push(col);
-          pulledPreview.docsByCol[col] = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
-        } else {
-          if (box) box.innerHTML = `<p class="text-amber-600 font-semibold">Nenhum documento encontrado na coleção "${col}".</p>`;
-          return;
-        }
-        renderPullResults();
-      } catch (e) {
-        if (box) box.innerHTML = `<p class="text-rose-500 font-semibold">Erro ao ler "${col}": ${e.message}</p>`;
-      }
-    }
-
-    function renderPullResults() {
-      const box = document.getElementById('fbPullResults');
-      if (!box) return;
-      if (!pulledPreview.foundCollections.length) {
-        box.innerHTML = '<p class="text-amber-600 font-semibold text-center py-2">Nenhuma coleção padrão encontrada. Se souber o nome da coleção no Firestore, digite acima.</p>';
-        return;
-      }
-      box.innerHTML = pulledPreview.foundCollections.map(col => {
-        const count = pulledPreview.docsByCol[col].length;
-        return `
-          <div class="p-3 rounded-xl k-muted border flex items-center justify-between gap-2">
-            <div>
-              <p class="font-bold">${col}</p>
-              <p class="k-text-muted">${count} registro(s) encontrado(s)</p>
-            </div>
-            <button onclick="importPulledCollection('${col}')" class="px-3 py-1.5 rounded-xl k-btn-accent font-semibold">Importar</button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function importPulledCollection(col) {
-      const docs = pulledPreview.docsByCol[col] || [];
-      let imported = 0;
-
-      docs.forEach((d, idx) => {
-        // Case 1: Full JSON state payload
-        if (d.payload && typeof d.payload === 'string') {
-          try {
-            const parsed = JSON.parse(d.payload);
-            state = { ...getDefaultState(), ...parsed };
-            imported++;
-            return;
-          } catch (e) {}
-        }
-        // Case 2: Loan / Financiamento
-        if (d.installmentsTotal || d.totalParcelas || d.parcelasTotal) {
-          state.loans.push({
-            id: 'fb_l_' + (d._id || idx),
-            name: d.name || d.nome || d.descricao || 'Financiamento',
-            installmentValue: Number(d.installmentValue || d.valorParcela || d.valor || 0),
-            installmentsTotal: Number(d.installmentsTotal || d.totalParcelas || d.parcelasTotal || 12),
-            installmentsPaid: Number(d.installmentsPaid || d.parcelasPagas || 0),
-            dueDay: Number(d.dueDay || d.diaVencimento || 10),
-            totalAmount: Number(d.totalAmount || 0)
-          });
-          imported++;
-          return;
-        }
-        // Case 3: Account / Conta
-        if (d.balance !== undefined || d.saldo !== undefined) {
-          state.accounts.push({
-            id: 'fb_acc_' + (d._id || idx),
-            name: d.name || d.nome || 'Conta',
-            bank: d.bank || d.banco || 'Banco',
-            type: d.type || d.tipo || 'corrente',
-            balance: Number(d.balance ?? d.saldo ?? 0),
-            color: d.color || '#0d9488'
-          });
-          imported++;
-          return;
-        }
-        // Case 4: Transaction (Receita / Despesa)
-        const rawVal = Number(d.amount ?? d.valor ?? d.value ?? 0);
-        if (rawVal > 0 || d.description || d.descricao || d.titulo || d.nome) {
-          const rawType = String(d.type || d.tipo || '').toLowerCase();
-          const isInc = rawType.includes('inc') || rawType.includes('rec') || rawType.includes('entr');
-          state.transactions.unshift({
-            id: 'fb_tx_' + (d._id || Date.now() + '_' + idx),
-            type: isInc ? 'income' : 'expense',
-            description: d.description || d.descricao || d.titulo || d.nome || 'Lançamento Firebase',
-            amount: Math.abs(rawVal),
-            date: String(d.date || d.data || `${state.currentMonth}-04`).slice(0, 10),
-            categoryId: isInc ? 'cat_sal' : 'cat_alim',
-            tags: ['firebase'],
-            accountId: state.accounts[0]?.id || 'acc_itau',
-            cardId: null,
-            status: (d.status === 'pending' || d.pago === false) ? 'pending' : 'paid',
-            installmentCurrent: 1,
-            installmentTotal: 1,
-            recurring: 'none',
-            invoiceMonth: null
-          });
-          imported++;
-        }
-      });
-
-      saveState();
-      closeModal();
-      showToast(`${imported} registro(s) importado(s) de "${col}"!`);
-      render();
-    }
-
-    function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
-      if (!isApplyingRemote && fbDb && currentHouseholdId) {
-        clearTimeout(fbSyncTimer);
-        fbSyncTimer = setTimeout(pushToFirebase, 150);
-      }
     }
 
     // =========================================================================
@@ -2782,23 +2705,40 @@
       saveState(); closeModal(); showToast(`Valor de ${fmtMoney(share)} adicionado em Quem me deve!`); render();
     }
 
-    function openNewCategoryModal() {
+    function openNewCategoryModal(editId = null) {
+      const c = editId ? state.categories.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Nova categoria</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="saveNewCategory(event)" class="space-y-3">
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${c ? 'Editar categoria' : 'Nova categoria'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form onsubmit="saveNewCategory(event, '${editId || ''}')" class="space-y-3">
           <div class="grid grid-cols-3 gap-2">
-            <input name="icon" maxlength="2" value="🛍️" required placeholder="Emoji" class="px-3 py-2 rounded-xl k-muted border text-center text-lg" />
-            <input name="name" required placeholder="Nome (ex: Pet)" class="col-span-2 px-3 py-2 rounded-xl k-muted border text-sm" />
+            <input name="icon" maxlength="4" value="${c ? c.icon : '🛍️'}" required placeholder="Emoji" class="px-3 py-2 rounded-xl k-muted border text-center text-lg" />
+            <input name="name" required value="${c ? c.name : ''}" placeholder="Nome (ex: Pet)" class="col-span-2 px-3 py-2 rounded-xl k-muted border text-sm" />
           </div>
-          <select name="type" class="w-full px-3 py-2 rounded-xl k-muted border text-xs"><option value="expense">Despesa (Saída)</option><option value="income">Receita (Entrada)</option></select>
-          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Criar categoria</button>
+          <select name="type" class="w-full px-3 py-2 rounded-xl k-muted border text-xs">
+            <option value="expense" ${!c || c.type === 'expense' ? 'selected' : ''}>Despesa (Saída)</option>
+            <option value="income" ${c?.type === 'income' ? 'selected' : ''}>Receita (Entrada)</option>
+          </select>
+          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">${c ? 'Salvar alterações' : 'Criar categoria'}</button>
         </form>
       `);
     }
-    function saveNewCategory(e) {
+    function saveNewCategory(e, editId) {
       e.preventDefault(); const fd = new FormData(e.target);
-      state.categories.push({ id: 'cat_' + Date.now(), name: fd.get('name').trim(), type: fd.get('type'), icon: fd.get('icon').trim() || '📌', color: '#0d9488', group: 'desejo' });
-      saveState(); closeModal(); showToast('Categoria criada!'); render();
+      const name = fd.get('name').trim(), type = fd.get('type'), icon = fd.get('icon').trim() || '📌';
+      if (editId) {
+        const c = state.categories.find(x => x.id === editId);
+        if (c) { c.name = name; c.type = type; c.icon = icon; }
+        showToast('Categoria atualizada!');
+      } else {
+        state.categories.push({ id: 'cat_' + Date.now(), name, type, icon, color: '#0d9488', group: 'desejo' });
+        showToast('Categoria criada!');
+      }
+      saveState(); closeModal(); render();
+    }
+    function deleteCategory(id) {
+      if (state.categories.length <= 1) { showToast('Mantenha pelo menos 1 categoria.', 'warn'); return; }
+      state.categories = state.categories.filter(c => c.id !== id);
+      saveState(); showToast('Categoria excluída!'); render();
     }
 
     function openPayInvoiceModal(cardId, ym) {
@@ -2873,21 +2813,44 @@
       state.selectedCardId = id; saveState(); closeModal(); showToast('Cartão cadastrado!'); render();
     }
 
-    function openNewAccountModal() {
+    function openNewAccountModal(editId = null) {
+      const a = editId ? state.accounts.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Nova conta</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="saveNewAccount(event)" class="space-y-3">
-          <input name="bank" required placeholder="Banco" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <input name="name" required placeholder="Nome da conta" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <div class="grid grid-cols-2 gap-3"><select name="type" class="px-3 py-2 rounded-xl k-muted border text-xs"><option value="corrente">Corrente</option><option value="digital">Digital</option><option value="poupanca">Poupança</option><option value="carteira">Carteira</option><option value="investimento">Investimentos</option></select><input name="balance" type="number" step="0.01" required placeholder="Saldo R$" class="px-3 py-2 rounded-xl k-muted border text-sm" /></div>
-          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Salvar conta</button>
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${a ? 'Editar conta' : 'Nova conta'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form onsubmit="saveNewAccount(event, '${editId || ''}')" class="space-y-3">
+          <input name="bank" required value="${a ? a.bank : ''}" placeholder="Banco (ex: Itaú, Nubank)" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <input name="name" required value="${a ? a.name : ''}" placeholder="Nome da conta" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <select name="type" class="px-3 py-2 rounded-xl k-muted border text-xs">
+              <option value="corrente" ${!a || a.type === 'corrente' ? 'selected' : ''}>Corrente</option>
+              <option value="digital" ${a?.type === 'digital' ? 'selected' : ''}>Digital</option>
+              <option value="poupanca" ${a?.type === 'poupanca' ? 'selected' : ''}>Poupança</option>
+              <option value="carteira" ${a?.type === 'carteira' ? 'selected' : ''}>Carteira</option>
+              <option value="investimento" ${a?.type === 'investimento' ? 'selected' : ''}>Investimentos</option>
+            </select>
+            <input name="balance" type="number" step="0.01" required value="${a ? a.balance : ''}" placeholder="Saldo R$" class="px-3 py-2 rounded-xl k-muted border text-sm" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">${a ? 'Salvar alterações' : 'Salvar conta'}</button>
         </form>
       `);
     }
-    function saveNewAccount(e) {
+    function saveNewAccount(e, editId) {
       e.preventDefault(); const fd = new FormData(e.target);
-      state.accounts.push({ id: 'acc_' + Date.now(), bank: fd.get('bank').trim(), name: fd.get('name').trim(), type: fd.get('type'), balance: parseFloat(fd.get('balance')), color: '#0d9488' });
-      saveState(); closeModal(); showToast('Conta adicionada!'); render();
+      const bank = fd.get('bank').trim(), name = fd.get('name').trim(), type = fd.get('type'), balance = parseFloat(fd.get('balance'));
+      if (editId) {
+        const a = state.accounts.find(x => x.id === editId);
+        if (a) { a.bank = bank; a.name = name; a.type = type; a.balance = balance; }
+        showToast('Conta atualizada!');
+      } else {
+        state.accounts.push({ id: 'acc_' + Date.now(), bank, name, type, balance, color: '#0d9488' });
+        showToast('Conta adicionada!');
+      }
+      saveState(); closeModal(); render();
+    }
+    function deleteAccount(id) {
+      if (state.accounts.length <= 1) { showToast('Mantenha pelo menos 1 conta.', 'warn'); return; }
+      state.accounts = state.accounts.filter(a => a.id !== id);
+      saveState(); showToast('Conta excluída!'); render();
     }
 
     function openBudgetModal() {
