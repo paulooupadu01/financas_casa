@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Contro.Lar — Finanças da Casa</title>
-  <meta name="theme-color" content="#2a9d8f" id="metaThemeColor" />
+  <meta name="theme-color" content="#ffffff" id="metaThemeColor" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -1097,8 +1097,15 @@
         root.style.setProperty('--text-main', dark ? '#f8fafc' : '#0f172a');
       }
 
+      const barColor = prefs.accentKey === 'custom'
+        ? (dark ? '#111827' : (prefs.customBgCard || '#ffffff'))
+        : (dark ? theme.darkCard : theme.bgCard);
+      const appBg = prefs.accentKey === 'custom'
+        ? (dark ? '#0b1120' : (prefs.customBgApp || '#f4f7fb'))
+        : (dark ? theme.darkApp : theme.bgApp);
+      root.style.backgroundColor = appBg;
       const metaTheme = document.getElementById('metaThemeColor');
-      if (metaTheme) metaTheme.setAttribute('content', dark ? theme.darkApp : theme.accent);
+      if (metaTheme) metaTheme.setAttribute('content', barColor);
       const greet = document.getElementById('userGreeting');
       if (greet) greet.textContent = prefs.userName ? `Olá, ${prefs.userName}` : '';
     }
@@ -1107,6 +1114,7 @@
       state.uiPrefs.accentKey = key;
       saveState();
       render();
+      setupPWAAssets();
       openGearSettingsModal();
     }
 
@@ -1114,6 +1122,7 @@
       state.uiPrefs.darkMode = !state.uiPrefs.darkMode;
       saveState();
       render();
+      setupPWAAssets();
       openGearSettingsModal();
     }
 
@@ -1136,6 +1145,7 @@
       state.uiPrefs.accentKey = 'custom';
       saveState();
       render();
+      setupPWAAssets();
       openGearSettingsModal();
     }
 
@@ -1892,7 +1902,10 @@
                   <div class="w-full h-2 bg-slate-300/40 rounded-full overflow-hidden"><div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div></div>
                   <div class="flex items-center justify-between mt-1.5 text-[11px]">
                     <span class="${rem < 0 ? 'text-rose-500 font-bold' : 'k-text-muted'}">${rem < 0 ? `Passou ${fmtMoney(Math.abs(rem))}` : `Ainda pode gastar ${fmtMoney(rem)}`}</span>
-                    <button onclick="deleteBudget('${b.id}')" class="k-text-muted hover:text-rose-500">Remover</button>
+                    <div class="flex items-center gap-2.5">
+                      <button onclick="openBudgetModal('${b.id}')" class="k-text-muted hover:opacity-80 font-semibold">Editar</button>
+                      <button onclick="deleteBudget('${b.id}')" class="k-text-muted hover:text-rose-500">Remover</button>
+                    </div>
                   </div>
                 </div>
               `;
@@ -1917,9 +1930,13 @@
                 const pct = cx.target > 0 ? Math.min(100, Math.round((cx.saved / cx.target) * 100)) : 100;
                 return `
                   <div class="p-3.5 rounded-xl k-muted border">
-                    <div class="flex items-center justify-between">
-                      <div><p class="text-sm font-bold">${cx.name}</p><p class="text-[11px] k-text-muted">${acc ? acc.bank : 'Conta'}${cx.target > 0 ? ` · Alvo ${fmtMoney(cx.target)}` : ''}</p></div>
-                      <p class="text-sm font-extrabold" style="color: var(--accent-text);">${fmtMoney(cx.saved)}</p>
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="min-w-0"><p class="text-sm font-bold truncate">${cx.name}</p><p class="text-[11px] k-text-muted">${acc ? acc.bank : 'Conta'}${cx.target > 0 ? ` · Alvo ${fmtMoney(cx.target)}` : ''}</p></div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <p class="text-sm font-extrabold mr-1" style="color: var(--accent-text);">${fmtMoney(cx.saved)}</p>
+                        <button onclick="openNewCaixinhaModal('${cx.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:opacity-80" title="Editar caixinha"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="deleteCaixinha('${cx.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:text-rose-500" title="Excluir caixinha"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
                     </div>
                     ${cx.target > 0 ? `<div class="w-full h-1.5 bg-slate-300/40 rounded-full overflow-hidden mt-2"><div class="h-full rounded-full" style="width:${pct}%; background:var(--accent)"></div></div>` : ''}
                     <div class="flex gap-2 mt-3">
@@ -1943,9 +1960,13 @@
                 const done = g.saved >= g.target;
                 return `
                   <div class="p-3.5 rounded-xl k-muted border">
-                    <div class="flex items-center justify-between mb-1.5">
-                      <div><p class="text-sm font-bold">${g.name}</p><p class="text-[11px] k-text-muted">${fmtMoney(g.saved)} de ${fmtMoney(g.target)}</p></div>
-                      <span class="px-2 py-0.5 rounded-full text-xs font-bold ${done ? 'bg-emerald-500/15 text-emerald-600' : 'bg-teal-500/15 text-teal-600'}">${done ? 'Concluída' : pct + '%'}</span>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <div class="min-w-0"><p class="text-sm font-bold truncate">${g.name}</p><p class="text-[11px] k-text-muted">${fmtMoney(g.saved)} de ${fmtMoney(g.target)}</p></div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold ${done ? 'bg-emerald-500/15 text-emerald-600' : 'bg-teal-500/15 text-teal-600'}">${done ? 'Concluída' : pct + '%'}</span>
+                        <button onclick="openNewGoalModal('${g.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:opacity-80" title="Editar meta"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                        <button onclick="deleteGoal('${g.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:text-rose-500" title="Excluir meta"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                      </div>
                     </div>
                     <div class="w-full h-2 bg-slate-300/40 rounded-full overflow-hidden"><div class="h-full ${done ? 'bg-emerald-500' : ''}" style="width:${pct}%; background:${done ? '' : 'var(--accent)'}"></div></div>
                     ${!done ? `<button onclick="contributeGoal('${g.id}', 250)" class="mt-2.5 w-full py-1.5 rounded-lg k-card text-xs font-semibold">+ Guardar R$ 250</button>` : ''}
@@ -2128,7 +2149,11 @@
                     <p class="text-xs k-text-muted">${d.description} · ${fmtDateBR(d.date)}</p>
                     <p class="text-xs mt-1">Original: ${fmtMoney(d.amount)} · Falta: <strong class="${rem === 0 ? 'text-emerald-500' : 'text-amber-500'}">${fmtMoney(rem)}</strong></p>
                   </div>
-                  ${rem > 0 ? `<button onclick="settleDebtor('${d.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold shrink-0">Receber tudo</button>` : '<span class="text-xs font-bold text-emerald-500 bg-emerald-500/15 px-2.5 py-1 rounded-full">Quitado</span>'}
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${rem > 0 ? `<button onclick="settleDebtor('${d.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Receber</button>` : '<span class="text-xs font-bold text-emerald-500 bg-emerald-500/15 px-2 py-1 rounded-full">Quitado</span>'}
+                    <button onclick="openNewDebtorModal('${d.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:opacity-80" title="Editar"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                    <button onclick="deleteDebtor('${d.id}')" class="p-1.5 rounded-lg k-card k-text-muted hover:text-rose-500" title="Excluir"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -2867,12 +2892,13 @@
       saveState(); showToast('Conta excluída!'); render();
     }
 
-    function openBudgetModal() {
+    function openBudgetModal(editId = null) {
+      const b = editId ? state.budgets.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Novo limite de gasto</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${b ? 'Editar limite de gasto' : 'Novo limite de gasto'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
         <form onsubmit="saveBudget(event)" class="space-y-3">
-          <select name="categoryId" class="w-full px-3 py-2 rounded-xl k-muted border text-xs">${state.categories.filter(c => c.type === 'expense').map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('')}</select>
-          <input name="limit" type="number" step="0.01" min="1" required placeholder="Limite mensal (R$)" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <select name="categoryId" class="w-full px-3 py-2 rounded-xl k-muted border text-xs">${state.categories.filter(c => c.type === 'expense').map(c => `<option value="${c.id}" ${b?.categoryId === c.id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}</select>
+          <input name="limit" type="number" step="0.01" min="1" required value="${b ? b.limit : ''}" placeholder="Limite mensal (R$)" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
           <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Salvar</button>
         </form>
       `);
@@ -2884,21 +2910,37 @@
     }
     function deleteBudget(id) { state.budgets = state.budgets.filter(b => b.id !== id); saveState(); render(); }
 
-    function openNewCaixinhaModal() {
+    function openNewCaixinhaModal(editId = null) {
+      const cx = editId ? state.caixinhas.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Nova caixinha</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="saveNewCaixinha(event)" class="space-y-3">
-          <input name="name" required placeholder="Nome" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <select name="accountId" class="w-full px-3 py-2 rounded-xl k-muted border text-xs">${state.accounts.map(a => `<option value="${a.id}">${a.bank} · ${a.name}</option>`).join('')}</select>
-          <div class="grid grid-cols-2 gap-3"><input name="saved" type="number" step="0.01" min="0" value="0" placeholder="Inicial" class="px-3 py-2 rounded-xl k-muted border text-sm" /><input name="target" type="number" step="0.01" min="0" value="0" placeholder="Alvo" class="px-3 py-2 rounded-xl k-muted border text-sm" /></div>
-          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Criar caixinha</button>
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${cx ? 'Editar caixinha' : 'Nova caixinha'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form onsubmit="saveNewCaixinha(event, '${editId || ''}')" class="space-y-3">
+          <input name="name" required value="${cx ? cx.name : ''}" placeholder="Nome" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <select name="accountId" class="w-full px-3 py-2 rounded-xl k-muted border text-xs">${state.accounts.map(a => `<option value="${a.id}" ${cx?.accountId === a.id ? 'selected' : ''}>${a.bank} · ${a.name}</option>`).join('')}</select>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-[11px] k-text-muted">Guardado (R$)</label><input name="saved" type="number" step="0.01" min="0" value="${cx ? cx.saved : 0}" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+            <div><label class="text-[11px] k-text-muted">Alvo (0 = sem alvo)</label><input name="target" type="number" step="0.01" min="0" value="${cx ? cx.target : 0}" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">${cx ? 'Salvar alterações' : 'Criar caixinha'}</button>
         </form>
       `);
     }
-    function saveNewCaixinha(e) {
+    function saveNewCaixinha(e, editId) {
       e.preventDefault(); const fd = new FormData(e.target);
-      state.caixinhas.push({ id: 'cx_' + Date.now(), name: fd.get('name').trim(), accountId: fd.get('accountId'), saved: parseFloat(fd.get('saved') || 0), target: parseFloat(fd.get('target') || 0) });
-      saveState(); closeModal(); showToast('Caixinha criada!'); render();
+      const name = fd.get('name').trim(), accountId = fd.get('accountId'), saved = parseFloat(fd.get('saved') || 0), target = parseFloat(fd.get('target') || 0);
+      if (editId) {
+        const cx = state.caixinhas.find(x => x.id === editId);
+        if (cx) { cx.name = name; cx.accountId = accountId; cx.saved = saved; cx.target = target; }
+        showToast('Caixinha atualizada!');
+      } else {
+        state.caixinhas.push({ id: 'cx_' + Date.now(), name, accountId, saved, target });
+        showToast('Caixinha criada!');
+      }
+      saveState(); closeModal(); render();
+    }
+    function deleteCaixinha(id) {
+      state.caixinhas = state.caixinhas.filter(c => c.id !== id);
+      saveState(); showToast('Caixinha excluída!'); render();
     }
     function moveCaixinha(id, delta) {
       const cx = state.caixinhas.find(c => c.id === id); if (!cx) return;
@@ -2906,20 +2948,36 @@
       cx.saved += delta; saveState(); showToast(delta > 0 ? 'Guardado na caixinha!' : 'Resgatado!'); render();
     }
 
-    function openNewGoalModal() {
+    function openNewGoalModal(editId = null) {
+      const g = editId ? state.goals.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Nova meta</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="saveNewGoal(event)" class="space-y-3">
-          <input name="name" required placeholder="Objetivo" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <div class="grid grid-cols-2 gap-3"><input name="saved" type="number" step="0.01" min="0" value="0" placeholder="Inicial" class="px-3 py-2 rounded-xl k-muted border text-sm" /><input name="target" type="number" step="0.01" min="1" required placeholder="Alvo" class="px-3 py-2 rounded-xl k-muted border text-sm" /></div>
-          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Salvar meta</button>
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${g ? 'Editar meta' : 'Nova meta'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form onsubmit="saveNewGoal(event, '${editId || ''}')" class="space-y-3">
+          <input name="name" required value="${g ? g.name : ''}" placeholder="Objetivo" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-[11px] k-text-muted">Guardado (R$)</label><input name="saved" type="number" step="0.01" min="0" value="${g ? g.saved : 0}" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+            <div><label class="text-[11px] k-text-muted">Alvo (R$)</label><input name="target" type="number" step="0.01" min="1" required value="${g ? g.target : ''}" placeholder="Alvo" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">${g ? 'Salvar alterações' : 'Salvar meta'}</button>
         </form>
       `);
     }
-    function saveNewGoal(e) {
+    function saveNewGoal(e, editId) {
       e.preventDefault(); const fd = new FormData(e.target);
-      state.goals.push({ id: 'g_' + Date.now(), name: fd.get('name').trim(), saved: parseFloat(fd.get('saved') || 0), target: parseFloat(fd.get('target')), deadline: '2027-12' });
-      saveState(); closeModal(); showToast('Meta criada!'); render();
+      const name = fd.get('name').trim(), saved = parseFloat(fd.get('saved') || 0), target = parseFloat(fd.get('target'));
+      if (editId) {
+        const g = state.goals.find(x => x.id === editId);
+        if (g) { g.name = name; g.saved = saved; g.target = target; }
+        showToast('Meta atualizada!');
+      } else {
+        state.goals.push({ id: 'g_' + Date.now(), name, saved, target, deadline: '2027-12' });
+        showToast('Meta criada!');
+      }
+      saveState(); closeModal(); render();
+    }
+    function deleteGoal(id) {
+      state.goals = state.goals.filter(g => g.id !== id);
+      saveState(); showToast('Meta excluída!'); render();
     }
     function contributeGoal(id, amount) {
       const g = state.goals.find(x => x.id === id); if (!g) return;
@@ -3116,21 +3174,37 @@
       saveState(); closeModal(); render();
     }
 
-    function openNewDebtorModal() {
+    function openNewDebtorModal(editId = null) {
+      const d = editId ? state.debtors.find(x => x.id === editId) : null;
       openModal(`
-        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">Quem me deve</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
-        <form onsubmit="saveNewDebtor(event)" class="space-y-3">
-          <input name="person" required placeholder="Pessoa" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <input name="description" required placeholder="Motivo" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <input name="amount" type="number" step="0.01" min="0.01" required placeholder="Valor R$" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
-          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">Registrar</button>
+        <div class="flex items-center justify-between mb-4"><h2 class="text-lg font-bold">${d ? 'Editar empréstimo' : 'Quem me deve'}</h2><button onclick="closeModal()" class="p-1.5 rounded-lg k-muted border"><i data-lucide="x" class="w-4 h-4"></i></button></div>
+        <form onsubmit="saveNewDebtor(event, '${editId || ''}')" class="space-y-3">
+          <input name="person" required value="${d ? d.person : ''}" placeholder="Pessoa" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <input name="description" required value="${d ? d.description : ''}" placeholder="Motivo" class="w-full px-3 py-2 rounded-xl k-muted border text-sm" />
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-[11px] k-text-muted">Valor total (R$)</label><input name="amount" type="number" step="0.01" min="0.01" required value="${d ? d.amount : ''}" placeholder="Valor R$" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+            <div><label class="text-[11px] k-text-muted">Já pago (R$)</label><input name="paidAmount" type="number" step="0.01" min="0" value="${d ? d.paidAmount : 0}" class="w-full mt-1 px-3 py-2 rounded-xl k-muted border text-sm" /></div>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl k-btn-accent text-xs font-bold">${d ? 'Salvar alterações' : 'Registrar'}</button>
         </form>
       `);
     }
-    function saveNewDebtor(e) {
+    function saveNewDebtor(e, editId) {
       e.preventDefault(); const fd = new FormData(e.target);
-      state.debtors.unshift({ id: 'd_' + Date.now(), person: fd.get('person').trim(), description: fd.get('description').trim(), amount: parseFloat(fd.get('amount')), paidAmount: 0, date: `${state.currentMonth}-04`, status: 'open' });
-      saveState(); closeModal(); showToast('Registro salvo!'); render();
+      const person = fd.get('person').trim(), description = fd.get('description').trim(), amount = parseFloat(fd.get('amount')), paidAmount = parseFloat(fd.get('paidAmount') || 0);
+      if (editId) {
+        const d = state.debtors.find(x => x.id === editId);
+        if (d) { d.person = person; d.description = description; d.amount = amount; d.paidAmount = paidAmount; d.status = paidAmount >= amount ? 'settled' : 'open'; }
+        showToast('Registro atualizado!');
+      } else {
+        state.debtors.unshift({ id: 'd_' + Date.now(), person, description, amount, paidAmount, date: `${state.currentMonth}-04`, status: paidAmount >= amount ? 'settled' : 'open' });
+        showToast('Registro salvo!');
+      }
+      saveState(); closeModal(); render();
+    }
+    function deleteDebtor(id) {
+      state.debtors = state.debtors.filter(d => d.id !== id);
+      saveState(); showToast('Registro excluído!'); render();
     }
     function settleDebtor(id) {
       const d = state.debtors.find(x => x.id === id); if (!d) return;
@@ -3190,7 +3264,9 @@
         const c = document.createElement('canvas');
         c.width = 512; c.height = 512;
         const ctx = c.getContext('2d');
-        ctx.fillStyle = '#2a9d8f';
+        const t = getActiveTheme();
+        const dark = !!state.uiPrefs.darkMode;
+        ctx.fillStyle = t.accent || '#64748b';
         ctx.beginPath();
         ctx.roundRect(0, 0, 512, 512, 112);
         ctx.fill();
@@ -3210,8 +3286,8 @@
           description: 'Controle financeiro pessoal e do casal em tempo real',
           start_url: './',
           display: 'standalone',
-          background_color: '#f2fbf7',
-          theme_color: '#2a9d8f',
+          background_color: dark ? (t.darkApp || '#111827') : (t.bgApp || '#ffffff'),
+          theme_color: dark ? (t.darkCard || '#111827') : (t.bgCard || '#ffffff'),
           icons: [
             { src: iconUrl, sizes: '192x192', type: 'image/png' },
             { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
