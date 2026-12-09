@@ -157,6 +157,16 @@
             </button>
             <button
               type="button"
+              id="btn-open-trash"
+              title="Histórico de Exclusão (Lixeira)"
+              aria-label="Histórico de Exclusão"
+              class="relative w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 text-slate-700 dark:text-slate-200 flex items-center justify-center text-base transition"
+            >
+              🗑️
+              <span id="trash-count-badge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold flex items-center justify-center shadow-xs">0</span>
+            </button>
+            <button
+              type="button"
               id="btn-toggle-settings"
               title="Configurações, Categorias e Backup"
               aria-label="Configurações"
@@ -205,12 +215,16 @@
           </button>
 
           <div class="flex items-center justify-center gap-2 flex-1 min-w-0">
-            <input
-              type="month"
-              id="month-picker"
-              aria-label="Selecionar mês e ano"
-              class="bg-transparent text-center text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 focus:outline-none cursor-pointer capitalize"
-            />
+            <div class="relative inline-flex items-center justify-center px-2 py-1 rounded-xl hover:bg-white/60 dark:hover:bg-slate-700/60 transition cursor-pointer">
+              <span id="month-display-label" class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 whitespace-nowrap select-none"></span>
+              <span class="ml-1.5 text-[11px] text-slate-500 dark:text-slate-400 select-none">▾</span>
+              <input
+                type="month"
+                id="month-picker"
+                aria-label="Selecionar mês e ano"
+                class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </div>
             <button
               type="button"
               id="btn-today-month"
@@ -623,6 +637,11 @@
           </button>
         </div>
 
+        <button type="button" id="btn-open-trash-settings" class="w-full h-11 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between transition">
+          <span>🗑️ Histórico de Exclusão (Recuperar dados)</span>
+          <span id="trash-settings-count" class="px-2 py-0.5 rounded-full bg-amber-200/80 dark:bg-amber-900 text-[11px] font-extrabold">0</span>
+        </button>
+
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
           <label class="font-bold text-slate-600 dark:text-slate-300 hover:text-blue-600 cursor-pointer">
             📂 Restaurar JSON
@@ -771,6 +790,60 @@
     </div>
   </div>
 
+  <!-- =====================================================================
+       POPUP: HISTÓRICO DE EXCLUSÃO (RECUPERAR DADOS APAGADOS)
+       ===================================================================== -->
+  <div id="deletion-history-modal" class="hidden fixed inset-0 z-40 bg-slate-900/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-slate-50 dark:bg-slate-950 border-t sm:border border-slate-200 dark:border-slate-800 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4 max-h-[92vh] flex flex-col safe-bottom">
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">🗑️ Histórico de Exclusão</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Recupere lançamentos, categorias ou meses apagados sem querer</p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-clear-trash" class="hidden h-9 px-3 rounded-xl bg-rose-50 dark:bg-rose-950/70 hover:bg-rose-100 dark:hover:bg-rose-900/70 text-rose-600 dark:text-rose-300 text-xs font-bold transition">🧹 Esvaziar</button>
+          <button type="button" id="btn-close-trash" class="w-9 h-9 rounded-full bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold flex items-center justify-center">✕</button>
+        </div>
+      </div>
+
+      <div id="deletion-history-list" class="space-y-2.5 overflow-y-auto pr-1 flex-1 min-h-[160px]">
+        <!-- Renderizado via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       POPUP: CONFIRMAÇÃO PARA APAGAR
+       ===================================================================== -->
+  <div id="confirm-delete-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xl shrink-0">
+          ⚠️
+        </div>
+        <div class="min-w-0 space-y-1">
+          <h3 id="confirm-delete-title" class="text-base font-extrabold text-slate-900 dark:text-white">Confirmar exclusão</h3>
+          <p id="confirm-delete-message" class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <div id="confirm-delete-detail" class="hidden p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200"></div>
+
+      <p id="confirm-delete-hint" class="text-[11px] text-slate-400 dark:text-slate-500">
+        Os dados serão movidos para o Histórico de Exclusão e poderão ser recuperados depois.
+      </p>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" id="btn-confirm-delete-cancel" class="h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition">
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirm-delete-ok" class="h-11 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition">
+          Sim, apagar
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST DE FEEDBACK -->
   <div id="toast" class="pointer-events-none fixed top-24 left-1/2 -translate-x-1/2 z-50 opacity-0 transition-opacity duration-200">
     <div id="toast-text" class="px-4 py-2.5 rounded-full bg-slate-900 dark:bg-slate-800 border border-slate-700 text-white text-xs font-bold shadow-xl">
@@ -836,6 +909,7 @@
         data: {
           months: {},
           updatedAt: 0,
+          deletionHistory: [],
           categories: {
             expense: JSON.parse(JSON.stringify(DEFAULT_EXPENSE_CATEGORIES)),
             income: JSON.parse(JSON.stringify(DEFAULT_INCOME_CATEGORIES))
@@ -972,6 +1046,9 @@
         } else {
           INCOME_CATEGORIES = JSON.parse(JSON.stringify(DEFAULT_INCOME_CATEGORIES));
           state.data.categories.income = INCOME_CATEGORIES;
+        }
+        if (!Array.isArray(state.data.deletionHistory)) {
+          state.data.deletionHistory = [];
         }
       }
 
@@ -1195,8 +1272,13 @@
       // -------------------------------------------------------------------
       function renderHeaderMonth() {
         const picker = document.getElementById('month-picker');
+        const labelEl = document.getElementById('month-display-label');
         const todayBtn = document.getElementById('btn-today-month');
         picker.value = state.currentMonth;
+        if (labelEl) {
+          const formatted = getMonthDisplayLabel(state.currentMonth);
+          labelEl.textContent = formatted.charAt(0).toUpperCase() + formatted.slice(1);
+        }
         if (state.currentMonth !== defaultMonth) {
           todayBtn.classList.remove('hidden');
         } else {
@@ -1555,6 +1637,7 @@
         renderCategoryFilterChips();
         renderExpenseList(monthData);
         renderBudgets(monthData);
+        renderTrashBadge();
       }
 
       function escapeHtml(str) {
@@ -1979,48 +2062,351 @@
         renderAll();
       }
 
+      // -------------------------------------------------------------------
+      // CONFIRMAÇÃO DE EXCLUSÃO & HISTÓRICO DE EXCLUSÃO (LIXEIRA)
+      // -------------------------------------------------------------------
+      let pendingConfirmAction = null;
+
+      function openConfirmDelete(opts) {
+        const modal = document.getElementById('confirm-delete-modal');
+        const titleEl = document.getElementById('confirm-delete-title');
+        const msgEl = document.getElementById('confirm-delete-message');
+        const detailEl = document.getElementById('confirm-delete-detail');
+        const hintEl = document.getElementById('confirm-delete-hint');
+        const okBtn = document.getElementById('btn-confirm-delete-ok');
+
+        titleEl.textContent = opts.title || 'Confirmar exclusão';
+        msgEl.textContent = opts.message || 'Tem certeza que deseja apagar este item?';
+        okBtn.textContent = opts.confirmLabel || 'Sim, apagar';
+
+        if (opts.detail) {
+          detailEl.textContent = opts.detail;
+          detailEl.classList.remove('hidden');
+        } else {
+          detailEl.textContent = '';
+          detailEl.classList.add('hidden');
+        }
+
+        if (opts.permanent) {
+          hintEl.textContent = 'Atenção: esta ação é definitiva e não poderá ser desfeita.';
+        } else {
+          hintEl.textContent = 'Os dados serão movidos para o Histórico de Exclusão e poderão ser recuperados depois.';
+        }
+
+        pendingConfirmAction = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+        modal.classList.remove('hidden');
+      }
+
+      function closeConfirmDelete() {
+        pendingConfirmAction = null;
+        document.getElementById('confirm-delete-modal').classList.add('hidden');
+      }
+
+      function pushDeletionHistory(entry) {
+        if (!Array.isArray(state.data.deletionHistory)) {
+          state.data.deletionHistory = [];
+        }
+        state.data.deletionHistory.unshift({
+          id: 'del_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          deletedAt: Date.now(),
+          ...entry
+        });
+        if (state.data.deletionHistory.length > 100) {
+          state.data.deletionHistory = state.data.deletionHistory.slice(0, 100);
+        }
+      }
+
+      function renderTrashBadge() {
+        const count = Array.isArray(state.data.deletionHistory) ? state.data.deletionHistory.length : 0;
+        const badge = document.getElementById('trash-count-badge');
+        const settingsCount = document.getElementById('trash-settings-count');
+        if (badge) {
+          if (count > 0) {
+            badge.textContent = count > 99 ? '99+' : String(count);
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        }
+        if (settingsCount) {
+          settingsCount.textContent = String(count);
+        }
+      }
+
+      function formatDeletedAt(ts) {
+        if (!ts) return '';
+        const d = new Date(ts);
+        return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+          ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function toggleDeletionHistory(forceOpen) {
+        const modal = document.getElementById('deletion-history-modal');
+        if (!modal) return;
+        const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : modal.classList.contains('hidden');
+        if (shouldOpen) {
+          renderDeletionHistory();
+          modal.classList.remove('hidden');
+        } else {
+          modal.classList.add('hidden');
+        }
+      }
+
+      function renderDeletionHistory() {
+        const listEl = document.getElementById('deletion-history-list');
+        const clearBtn = document.getElementById('btn-clear-trash');
+        if (!listEl) return;
+
+        const history = Array.isArray(state.data.deletionHistory) ? state.data.deletionHistory : [];
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', history.length === 0);
+        }
+
+        if (history.length === 0) {
+          listEl.innerHTML = `
+            <div class="py-10 text-center rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-800 space-y-1">
+              <p class="text-sm font-bold text-slate-600 dark:text-slate-300">Histórico vazio</p>
+              <p class="text-xs text-slate-400">Tudo que você apagar aparecerá aqui para recuperação.</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = history.map(item => {
+          let icon = '🧾';
+          let badge = 'Lançamento';
+          let extra = '';
+
+          if (item.kind === 'transaction' && item.payload && item.payload.transaction) {
+            const tx = item.payload.transaction;
+            icon = tx.type === 'income' ? '💰' : '💸';
+            badge = tx.type === 'income' ? 'Renda' : 'Despesa';
+            extra = `${formatBRL(tx.amount)} • ${getShortMonthLabel(item.payload.monthKey)}`;
+          } else if (item.kind === 'installment_group' && item.payload && Array.isArray(item.payload.items)) {
+            icon = '💳';
+            badge = `${item.payload.items.length} Parcelas`;
+            const firstTx = item.payload.items[0] ? item.payload.items[0].transaction : null;
+            extra = firstTx ? `${formatBRL(firstTx.amount)}/mês • a partir de ${getShortMonthLabel(item.payload.items[0].monthKey)}` : '';
+          } else if (item.kind === 'category' && item.payload && item.payload.category) {
+            icon = item.payload.category.icon || '🏷️';
+            badge = item.payload.catType === 'income' ? 'Cat. Renda' : 'Cat. Despesa';
+            extra = 'Categoria + vínculos salvos';
+          } else if (item.kind === 'clear_month' && item.payload) {
+            icon = '📅';
+            badge = 'Mês Limpo';
+            const txCount = Array.isArray(item.payload.transactions) ? item.payload.transactions.length : 0;
+            extra = `${txCount} lançamento(s) • ${getShortMonthLabel(item.payload.monthKey)}`;
+          }
+
+          return `
+            <div class="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-2.5">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base shrink-0">${icon}</span>
+                <div class="min-w-0">
+                  <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(item.label || 'Item excluído')}</p>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-600 dark:text-slate-300">${badge}</span>
+                    ${extra ? `<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">${escapeHtml(extra)}</span>` : ''}
+                  </div>
+                  <p class="text-[10px] text-slate-400 mt-1">Apagado em ${formatDeletedAt(item.deletedAt)}</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-restore-id="${item.id}" class="h-8 px-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300 text-xs font-bold transition">
+                  ♻️ Recuperar
+                </button>
+                <button type="button" data-perm-del-id="${item.id}" title="Apagar definitivamente" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-500 hover:text-rose-600 text-xs flex items-center justify-center transition">
+                  ✕
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function restoreDeletionEntry(entryId) {
+        const history = state.data.deletionHistory || [];
+        const idx = history.findIndex(h => h.id === entryId);
+        if (idx === -1) return;
+
+        const entry = history[idx];
+
+        if (entry.kind === 'transaction' && entry.payload && entry.payload.transaction) {
+          const mData = ensureMonth(entry.payload.monthKey);
+          const tx = entry.payload.transaction;
+          if (!mData.transactions.some(t => t.id === tx.id)) {
+            mData.transactions.unshift(tx);
+          }
+          state.currentMonth = entry.payload.monthKey;
+        } else if (entry.kind === 'installment_group' && entry.payload && Array.isArray(entry.payload.items)) {
+          entry.payload.items.forEach(pair => {
+            const mData = ensureMonth(pair.monthKey);
+            if (!mData.transactions.some(t => t.id === pair.transaction.id)) {
+              mData.transactions.unshift(pair.transaction);
+            }
+          });
+          if (entry.payload.items[0]) {
+            state.currentMonth = entry.payload.items[0].monthKey;
+          }
+        } else if (entry.kind === 'category' && entry.payload && entry.payload.category) {
+          const cat = entry.payload.category;
+          const targetList = entry.payload.catType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+          if (!targetList.some(c => c.id === cat.id)) {
+            targetList.push(cat);
+          }
+          if (Array.isArray(entry.payload.affectedTransactions)) {
+            entry.payload.affectedTransactions.forEach(ref => {
+              const mObj = state.data.months[ref.monthKey];
+              if (mObj && Array.isArray(mObj.transactions)) {
+                const tx = mObj.transactions.find(t => t.id === ref.txId);
+                if (tx) tx.category = cat.id;
+              }
+            });
+          }
+          if (entry.payload.budgets) {
+            Object.entries(entry.payload.budgets).forEach(([mKey, limit]) => {
+              const mObj = ensureMonth(mKey);
+              mObj.budgets[cat.id] = limit;
+            });
+          }
+          state.data.categories = {
+            expense: EXPENSE_CATEGORIES,
+            income: INCOME_CATEGORIES
+          };
+          renderCategoryManager();
+        } else if (entry.kind === 'clear_month' && entry.payload) {
+          const mData = ensureMonth(entry.payload.monthKey);
+          const restoredTxs = Array.isArray(entry.payload.transactions) ? entry.payload.transactions : [];
+          restoredTxs.forEach(tx => {
+            if (!mData.transactions.some(t => t.id === tx.id)) {
+              mData.transactions.push(tx);
+            }
+          });
+          if (entry.payload.budgets) {
+            mData.budgets = { ...entry.payload.budgets, ...mData.budgets };
+          }
+          state.currentMonth = entry.payload.monthKey;
+        }
+
+        history.splice(idx, 1);
+        saveData();
+        renderDeletionHistory();
+        renderAll();
+        showToast('Dados recuperados com sucesso!');
+      }
+
+      function permanentlyDeleteHistoryEntry(entryId) {
+        const history = state.data.deletionHistory || [];
+        const entry = history.find(h => h.id === entryId);
+        if (!entry) return;
+
+        openConfirmDelete({
+          title: 'Apagar definitivamente?',
+          message: `Deseja remover "${entry.label}" do Histórico de Exclusão?`,
+          permanent: true,
+          confirmLabel: 'Apagar de vez',
+          onConfirm: () => {
+            state.data.deletionHistory = (state.data.deletionHistory || []).filter(h => h.id !== entryId);
+            saveData();
+            renderDeletionHistory();
+            renderTrashBadge();
+            showToast('Removido do histórico.');
+          }
+        });
+      }
+
+      function clearAllDeletionHistory() {
+        const count = (state.data.deletionHistory || []).length;
+        if (count === 0) return;
+
+        openConfirmDelete({
+          title: 'Esvaziar histórico?',
+          message: `Deseja apagar definitivamente todos os ${count} registro(s) do Histórico de Exclusão?`,
+          permanent: true,
+          confirmLabel: 'Esvaziar tudo',
+          onConfirm: () => {
+            state.data.deletionHistory = [];
+            saveData();
+            renderDeletionHistory();
+            renderTrashBadge();
+            showToast('Histórico de exclusão esvaziado.');
+          }
+        });
+      }
+
       function deleteCategory(catId) {
         const targetList = catManagerTab === 'expense' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
         if (targetList.length <= 1) {
           showToast('Mantenha pelo menos uma categoria.');
           return;
         }
+        const catObj = targetList.find(c => c.id === catId);
+        if (!catObj) return;
         const fallbackId = targetList.find(c => c.id !== catId).id;
 
-        if (catManagerTab === 'expense') {
-          EXPENSE_CATEGORIES = EXPENSE_CATEGORIES.filter(c => c.id !== catId);
-          Object.values(state.data.months).forEach(m => {
-            if (Array.isArray(m.transactions)) {
-              m.transactions.forEach(t => {
-                if (t.type === 'expense' && t.category === catId) t.category = fallbackId;
+        openConfirmDelete({
+          title: 'Excluir categoria?',
+          message: `Tem certeza que deseja excluir a categoria "${catObj.icon} ${catObj.label}"?`,
+          detail: 'Os lançamentos existentes serão movidos para outra categoria, mas você poderá restaurar tudo pelo Histórico de Exclusão.',
+          onConfirm: () => {
+            const affectedTransactions = [];
+            const savedBudgets = {};
+
+            if (catManagerTab === 'expense') {
+              EXPENSE_CATEGORIES = EXPENSE_CATEGORIES.filter(c => c.id !== catId);
+              Object.entries(state.data.months).forEach(([mKey, m]) => {
+                if (Array.isArray(m.transactions)) {
+                  m.transactions.forEach(t => {
+                    if (t.type === 'expense' && t.category === catId) {
+                      affectedTransactions.push({ monthKey: mKey, txId: t.id });
+                      t.category = fallbackId;
+                    }
+                  });
+                }
+                if (m.budgets && m.budgets[catId]) {
+                  savedBudgets[mKey] = m.budgets[catId];
+                  delete m.budgets[catId];
+                }
+              });
+              if (state.categoryFilter === catId) state.categoryFilter = 'all';
+            } else {
+              INCOME_CATEGORIES = INCOME_CATEGORIES.filter(c => c.id !== catId);
+              Object.entries(state.data.months).forEach(([mKey, m]) => {
+                if (Array.isArray(m.transactions)) {
+                  m.transactions.forEach(t => {
+                    if (t.type === 'income' && t.category === catId) {
+                      affectedTransactions.push({ monthKey: mKey, txId: t.id });
+                      t.category = fallbackId;
+                    }
+                  });
+                }
               });
             }
-            if (m.budgets && m.budgets[catId]) {
-              delete m.budgets[catId];
-            }
-          });
-          if (state.categoryFilter === catId) state.categoryFilter = 'all';
-        } else {
-          INCOME_CATEGORIES = INCOME_CATEGORIES.filter(c => c.id !== catId);
-          Object.values(state.data.months).forEach(m => {
-            if (Array.isArray(m.transactions)) {
-              m.transactions.forEach(t => {
-                if (t.type === 'income' && t.category === catId) t.category = fallbackId;
-              });
-            }
-          });
-        }
 
-        state.data.categories = {
-          expense: EXPENSE_CATEGORIES,
-          income: INCOME_CATEGORIES
-        };
+            pushDeletionHistory({
+              kind: 'category',
+              label: `${catObj.icon} ${catObj.label}`,
+              payload: {
+                catType: catManagerTab,
+                category: JSON.parse(JSON.stringify(catObj)),
+                affectedTransactions,
+                budgets: savedBudgets
+              }
+            });
 
-        resetCategoryManagerForm();
-        saveData();
-        renderCategoryManager();
-        renderAll();
-        showToast('Categoria excluída.');
+            state.data.categories = {
+              expense: EXPENSE_CATEGORIES,
+              income: INCOME_CATEGORIES
+            };
+
+            resetCategoryManagerForm();
+            saveData();
+            renderCategoryManager();
+            renderAll();
+            showToast('Categoria excluída (salva no histórico).');
+          }
+        });
       }
 
       // -------------------------------------------------------------------
@@ -2613,36 +2999,79 @@
           if (delBtn) {
             const id = delBtn.getAttribute('data-del-id');
             const targetTx = monthData.transactions.find(t => t.id === id);
+            if (!targetTx) return;
 
-            if (targetTx && targetTx.installmentGroupId) {
+            if (targetTx.installmentGroupId) {
               const groupId = targetTx.installmentGroupId;
               const fromNumber = targetTx.installmentCurrent || 1;
-              let deletedCount = 0;
+              const toRemove = [];
 
-              Object.keys(state.data.months).forEach(mKey => {
+              Object.keys(state.data.months).sort().forEach(mKey => {
                 const mObj = state.data.months[mKey];
                 if (!mObj || !Array.isArray(mObj.transactions)) return;
-                const beforeLen = mObj.transactions.length;
-                mObj.transactions = mObj.transactions.filter(t => {
+                mObj.transactions.forEach(t => {
                   const isSameGroup = t.installmentGroupId === groupId;
                   const isCurrentOrFuture = mKey >= state.currentMonth && (t.installmentCurrent || 1) >= fromNumber;
-                  return !(isSameGroup && isCurrentOrFuture);
+                  if (isSameGroup && isCurrentOrFuture) {
+                    toRemove.push({ monthKey: mKey, transaction: JSON.parse(JSON.stringify(t)) });
+                  }
                 });
-                deletedCount += (beforeLen - mObj.transactions.length);
               });
 
-              saveData();
-              renderAll();
-              showToast(deletedCount > 1
-                ? `${deletedCount} parcelas removidas (esta e as seguintes).`
-                : 'Parcela removida.');
+              openConfirmDelete({
+                title: toRemove.length > 1 ? 'Excluir parcelas?' : 'Excluir parcela?',
+                message: toRemove.length > 1
+                  ? `Tem certeza que deseja excluir "${targetTx.title}" a partir da parcela ${fromNumber}/${targetTx.installmentTotal}?`
+                  : `Tem certeza que deseja excluir "${targetTx.title}" (${fromNumber}/${targetTx.installmentTotal})?`,
+                detail: `${toRemove.length} parcela(s) de ${formatBRL(targetTx.amount)} serão removidas.`,
+                onConfirm: () => {
+                  Object.keys(state.data.months).forEach(mKey => {
+                    const mObj = state.data.months[mKey];
+                    if (!mObj || !Array.isArray(mObj.transactions)) return;
+                    mObj.transactions = mObj.transactions.filter(t => {
+                      const isSameGroup = t.installmentGroupId === groupId;
+                      const isCurrentOrFuture = mKey >= state.currentMonth && (t.installmentCurrent || 1) >= fromNumber;
+                      return !(isSameGroup && isCurrentOrFuture);
+                    });
+                  });
+
+                  pushDeletionHistory({
+                    kind: 'installment_group',
+                    label: `${targetTx.title} (${toRemove.length} parc.)`,
+                    payload: { items: toRemove }
+                  });
+
+                  saveData();
+                  renderAll();
+                  showToast(toRemove.length > 1
+                    ? `${toRemove.length} parcelas removidas (salvas no histórico).`
+                    : 'Parcela removida (salva no histórico).');
+                }
+              });
               return;
             }
 
-            monthData.transactions = monthData.transactions.filter(t => t.id !== id);
-            saveData();
-            renderAll();
-            showToast('Lançamento removido.');
+            openConfirmDelete({
+              title: targetTx.type === 'income' ? 'Excluir renda?' : 'Excluir despesa?',
+              message: `Tem certeza que deseja apagar "${targetTx.title}"?`,
+              detail: `${targetTx.type === 'income' ? 'Renda' : 'Despesa'} • ${formatBRL(targetTx.amount)}`,
+              onConfirm: () => {
+                const currentMonthData = ensureMonth(state.currentMonth);
+                const removedCopy = JSON.parse(JSON.stringify(targetTx));
+                currentMonthData.transactions = currentMonthData.transactions.filter(t => t.id !== id);
+                pushDeletionHistory({
+                  kind: 'transaction',
+                  label: targetTx.title,
+                  payload: {
+                    monthKey: state.currentMonth,
+                    transaction: removedCopy
+                  }
+                });
+                saveData();
+                renderAll();
+                showToast('Lançamento removido (salvo no histórico).');
+              }
+            });
           }
         });
 
@@ -2745,11 +3174,68 @@
 
         document.getElementById('btn-clear-month').addEventListener('click', () => {
           const monthData = ensureMonth(state.currentMonth);
-          monthData.transactions = [];
-          monthData.budgets = {};
-          saveData();
-          renderAll();
-          showToast('Lançamentos deste mês limpos.');
+          const txCount = monthData.transactions.length;
+          const budgetCount = Object.keys(monthData.budgets || {}).length;
+          if (txCount === 0 && budgetCount === 0) {
+            showToast('Este mês já está vazio.');
+            return;
+          }
+          openConfirmDelete({
+            title: 'Limpar todo o mês?',
+            message: `Tem certeza que deseja apagar todos os lançamentos e tetos de ${getMonthDisplayLabel(state.currentMonth)}?`,
+            detail: `${txCount} lançamento(s) e ${budgetCount} teto(s) serão movidos para o Histórico de Exclusão.`,
+            onConfirm: () => {
+              const targetMonth = state.currentMonth;
+              const mData = ensureMonth(targetMonth);
+              pushDeletionHistory({
+                kind: 'clear_month',
+                label: `Limpeza de ${getMonthDisplayLabel(targetMonth)}`,
+                payload: {
+                  monthKey: targetMonth,
+                  transactions: JSON.parse(JSON.stringify(mData.transactions)),
+                  budgets: JSON.parse(JSON.stringify(mData.budgets || {}))
+                }
+              });
+              mData.transactions = [];
+              mData.budgets = {};
+              saveData();
+              renderAll();
+              showToast('Mês limpo (dados salvos no histórico).');
+            }
+          });
+        });
+
+        // Histórico de Exclusão & Modal de Confirmação
+        document.getElementById('btn-open-trash').addEventListener('click', () => toggleDeletionHistory(true));
+        document.getElementById('btn-open-trash-settings').addEventListener('click', () => {
+          toggleAdvancedSettings(false);
+          toggleDeletionHistory(true);
+        });
+        document.getElementById('btn-close-trash').addEventListener('click', () => toggleDeletionHistory(false));
+        document.getElementById('btn-clear-trash').addEventListener('click', clearAllDeletionHistory);
+        document.getElementById('deletion-history-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'deletion-history-modal') toggleDeletionHistory(false);
+        });
+        document.getElementById('deletion-history-list').addEventListener('click', (e) => {
+          const restoreBtn = e.target.closest('[data-restore-id]');
+          if (restoreBtn) {
+            restoreDeletionEntry(restoreBtn.getAttribute('data-restore-id'));
+            return;
+          }
+          const permDelBtn = e.target.closest('[data-perm-del-id]');
+          if (permDelBtn) {
+            permanentlyDeleteHistoryEntry(permDelBtn.getAttribute('data-perm-del-id'));
+          }
+        });
+
+        document.getElementById('btn-confirm-delete-cancel').addEventListener('click', closeConfirmDelete);
+        document.getElementById('confirm-delete-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'confirm-delete-modal') closeConfirmDelete();
+        });
+        document.getElementById('btn-confirm-delete-ok').addEventListener('click', () => {
+          const fn = pendingConfirmAction;
+          closeConfirmDelete();
+          if (fn) fn();
         });
       }
 
